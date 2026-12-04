@@ -271,9 +271,9 @@ body.mobile #eyeHelp{display:none!important}
 <div class="cam" id="cam"><video id="video" playsinline muted></video><canvas id="lm"></canvas><div class="lab" id="glab">等待手势…</div></div>
 <div class="zoomimg" id="zoom"><figure><img id="zimg" alt=""><figcaption id="zcap"></figcaption></figure></div>
 <button class="btn showui" id="showUI">显示界面 (H)</button>
-<aside class="drawer" id="drawer" aria-label="设计贺卡">
+<aside class="drawer" id="drawer" aria-label="编辑贺卡">
   <button class="btn x" id="closeDesign">完成</button>
-  <h2>设计贺卡</h2><p class="sub">改动会实时写进贺卡里。</p>
+  <h2>编辑贺卡</h2><p class="sub">改动会实时写进贺卡里。</p>
   <p class="note" style="margin-top:0">贺卡封面跟着样式走，换样式就换一张。</p>
   <div class="acts"><button class="btn" id="cvPreview">✉ 看看贺卡</button></div>
   <h3>寄语</h3>
@@ -317,7 +317,7 @@ body.mobile #eyeHelp{display:none!important}
   <h2>更换照片</h2><p class="sub">最多 8 张，散开时会飘在场景里。点一张换掉它，点「＋」添加；照片下面可以写一句小字。</p>
   <div class="phm-grid" id="phGrid"></div>
   <div class="acts"><label class="btn pri">＋ 上传照片<input id="phMulti" type="file" accept="image/*" multiple hidden></label><button class="btn" id="phReset">恢复默认</button><button class="btn" id="phDone">完成，去看看</button></div>
-  <p class="sub phm-note">照片只保存在这台设备的浏览器里。想发给别人，请到「✎ 设计」里导出贺卡。</p>
+  <p class="sub phm-note">照片只保存在这台设备的浏览器里。想发给别人，请到「✎ 编辑贺卡」里导出。</p>
   <input id="phOne" type="file" accept="image/*" hidden>
 </div></div>
 
@@ -343,15 +343,15 @@ body.mobile #eyeHelp{display:none!important}
     <li>底部<b>「功能」</b>里是贺卡、换照片、拍照等，<b>「设置」</b>里可以关音乐、隐藏界面</li></ul></div>
   <h3>功能（底部「✦ 功能」里）</h3>
   <ul class="gd-feat">
-    <li><b>✉ 贺卡</b>点贺卡翻开、合上，点空白处收起</li>
+    <li><b>✉ 打开贺卡</b>点贺卡翻开、合上，点空白处收起</li>
     <li class="only-edit"><b>🖼 换照片</b>换成你自己的照片，最多 8 张，可以写一句小字</li>
-    <li><b>📷 拍照</b>拍一张戴圣诞帽的照片，可以存下来</li>
-    <li class="only-edit"><b>✎ 设计</b>改收件人、祝福语和署名，导出贺卡</li>
+    <li><b>📷 拍照（圣诞帽）</b>拍一张戴圣诞帽的照片，可以存下来</li>
+    <li class="only-edit"><b>✎ 编辑贺卡</b>改收件人、祝福语和署名，导出贺卡</li>
     <li><b>✦ 魔法　☄ 流星　❄ 下雪　♪ 音乐</b>点一下就有</li>
     <li><b>样式</b>极光雪夜、水晶旋转木马、柔雾粉彩、梦境水晶球，随时切换</li>
   </ul>
   <h3 class="only-edit">发给朋友</h3>
-  <p class="sub only-edit">在「✎ 设计」里写好祝福、换好照片，点「导出贺卡」，会得到一个网页文件，发给对方，用浏览器打开就能看（推荐 Chrome）。</p>
+  <p class="sub only-edit">在「✎ 编辑贺卡」里写好祝福、换好照片，点「导出贺卡」，会得到一个网页文件，发给对方，用浏览器打开就能看（推荐 Chrome）。</p>
 </div></div>
 
 <div class="crp" id="crp"><div class="crp-in">
@@ -1641,7 +1641,7 @@ function handleHands(hands, now, cats, sides){
   if(booth){ boothHands(Lh,Lc,Rh,Rc,now); return; }
   if(drawing){ writeHands(Lh,Lc,Rh,Rc,now); return; }
   if(pcOn){ pcHand(c, L, now); return; }
-  if(document.body.classList.contains('designing')){ $('glab').textContent='设计中 · 手势暂停'; return; }
+  if(document.body.classList.contains('designing')){ $('glab').textContent='编辑贺卡中 · 手势暂停'; return; }
   let rLab='', lLab='';
   if(Rh){
     const pl=dist3(Rh[0],Rh[9])||1e-6, pd=dist3(Rh[4],Rh[8])/pl, idxOut=dist3(Rh[0],Rh[8])>pl*1.05;
@@ -1819,9 +1819,9 @@ mkBtn('magicBtn','✦ 魔法',()=>doMagic(1));
 mkBtn('meteorBtn','☄ 流星',()=>meteors(Math.random()<.5?1:-1));
 mkBtn('snowBtn','❄ 下雪',()=>{ snowLevel>=3 ? stopSnow() : addSnow(); });
 mkBtn('phBtn','🖼 换照片',()=>openPhotos(),'only-edit');
-mkBtn('boothBtn','📷 拍照',()=>openBooth());
-mkBtn('cardBtn','✉ 贺卡',()=>openCard());
-mkBtn('designBtn','✎ 设计',()=>{ buildDrawer(); openD(); },'only-edit');
+mkBtn('boothBtn','📷 拍照（圣诞帽）',()=>openBooth());
+mkBtn('cardBtn','✉ 打开贺卡',()=>openCard());
+mkBtn('designBtn','✎ 编辑贺卡',()=>{ buildDrawer(); openD(); },'only-edit');
 mkBtn('sndBtn','♪',()=>SND.toggle()); SND.syncBtn();
 // ---------- guide: a short how-to, opened on the tab for this device
 function openGuide(){ const t=IS_MOBILE?'mob':(landmarker&&!gPaused?'hand':'pc'); guideTab(t); $('gd').classList.add('on'); }
