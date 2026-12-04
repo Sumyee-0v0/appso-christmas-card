@@ -246,7 +246,7 @@ body.mobile #eyeHelp{display:none!important}
   <p><b>右手 · 聚拢时</b>　☝ 食指：<span id="fingerTip">流星雨</span> · 🖐 张开左右挥：转动场景</p>
   <p><b>右手 · 散开时</b>　🤏 捏一下 打开/换照片 · ✊ 关闭照片</p>
   <p><b>鼠标</b>　滚轮聚拢/散开 · 拖拽旋转 · 点照片放大 · E 魔法 · F 流星 · S 下雪</p>
-  <p style="opacity:.75">一动鼠标手势就暂停，手移出画面再抬起来即恢复</p>
+  <p style="opacity:.75">鼠标和手势同时在时以鼠标为准；鼠标停下，手势自动接管</p>
 </div>
 <div class="pc" id="pc" aria-label="贺卡"><button class="btn pc-x" id="pcClose">收起贺卡</button><button class="btn pc-w" id="pcWrite" hidden>✍ 手写寄语</button><p class="pc-hint" id="pcHint"></p></div>
 <div class="swipe" id="swipe"><div class="dots"><i></i><i></i></div><p id="swipeTxt">再挥 1 下就下雪</p></div>
@@ -318,7 +318,7 @@ body.mobile #eyeHelp{display:none!important}
     <li><b>聚拢时 右手 ☝ 食指挥动</b>流星雨 / 木马加速 / 水晶球转动</li>
     <li><b>聚拢时 右手 🖐 左右挥</b>转动场景</li>
     <li><b>散开时 右手 🤏 捏一下</b>打开 / 换下一张照片　·　<b>右手 ✊</b>关闭照片</li></ul>
-    <p class="tip">需要摄像头和网络。光线亮一点、手完整在画面里更准；一动鼠标手势会暂停，手移出画面再抬起来就恢复。</p></div>
+    <p class="tip">需要摄像头和网络。光线亮一点、手完整在画面里更准；鼠标和手势同时用时以鼠标为准，鼠标停下 1 秒，手势自动接管。</p></div>
   <div class="gd-pane" data-p="mob"><ul>
     <li><b>单指拖动</b>转动场景</li>
     <li><b>双指张开</b>散开看照片　·　<b>双指捏拢</b>聚拢</li>
@@ -398,7 +398,7 @@ const pScene=new THREE.Scene(), pCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1)
 const pass=(m,t)=>{ quad.material=m; renderer.setRenderTarget(t); renderer.render(pScene,pCam); };
 const mkRT=(w,h,d)=>new THREE.WebGLRenderTarget(Math.max(2,w|0),Math.max(2,h|0),{type:THREE.HalfFloatType,depthBuffer:!!d,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
 const brightM=new THREE.ShaderMaterial({uniforms:{t:{value:null},uThr:{value:.6}},vertexShader:FSV,depthTest:false,
-  fragmentShader:`uniform sampler2D t; uniform float uThr; varying vec2 vUv; void main(){ vec3 c=texture2D(t,vUv).rgb; float l=max(c.r,max(c.g,c.b)); float k=max(0.,l-uThr); k=k*k/(k+.35); gl_FragColor=vec4(c*k/max(l,1e-4),1.); }`});
+  fragmentShader:`uniform sampler2D t; uniform float uThr; varying vec2 vUv; void main(){ vec3 c=texture2D(t,vUv).rgb; float l=max(c.r,max(c.g,c.b)); if(!(l>=0.&&l<6e4)||any(isnan(c))){ c=vec3(0.); l=0.; } c=min(c,vec3(48.)); l=min(l,48.); float k=max(0.,l-uThr); k=k*k/(k+.35); gl_FragColor=vec4(c*k/max(l,1e-4),1.); }`});
 const blurM=new THREE.ShaderMaterial({uniforms:{t:{value:null},uDir:{value:new THREE.Vector2()}},vertexShader:FSV,depthTest:false,
   fragmentShader:`uniform sampler2D t; uniform vec2 uDir; varying vec2 vUv; void main(){ vec3 c=texture2D(t,vUv).rgb*.2270270;
     c+=(texture2D(t,vUv+uDir*1.3846154).rgb+texture2D(t,vUv-uDir*1.3846154).rgb)*.3162162;
@@ -406,7 +406,7 @@ const blurM=new THREE.ShaderMaterial({uniforms:{t:{value:null},uDir:{value:new T
 const compM=new THREE.ShaderMaterial({uniforms:{t:{value:null},b0:{value:null},b1:{value:null},b2:{value:null},b3:{value:null},uStr:{value:1},uExp:{value:1},uTone:{value:1},uGrain:{value:.02},uVig:{value:.5},uTime:G.uTime},vertexShader:FSV,depthTest:false,
   fragmentShader:`uniform sampler2D t,b0,b1,b2,b3; uniform float uStr,uExp,uTone,uGrain,uVig,uTime; varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
-    void main(){ vec3 c=texture2D(t,vUv).rgb;
+    void main(){ vec3 c=texture2D(t,vUv).rgb; if(any(isnan(c))||!(max(c.r,max(c.g,c.b))<6e4)) c=vec3(0.);
       c+=(texture2D(b0,vUv).rgb+texture2D(b1,vUv).rgb*.9+texture2D(b2,vUv).rgb*.8+texture2D(b3,vUv).rgb*.75)*uStr;
       c*=uExp; if(uTone>.5) c=1.-exp(-c);
       c=pow(max(c,0.),vec3(1./2.2));
@@ -673,8 +673,8 @@ const glassMat=(tint='#8fbfff',str=1,ribs=16)=>new THREE.ShaderMaterial({side:TH
   vertexShader:`varying vec3 vP,vN,vT; varying vec2 vUv; varying float vY; void main(){ vUv=uv; vY=position.y; vN=normalMatrix*normal; vT=normalMatrix*normalize(vec3(-position.z,0.,position.x)+vec3(1e-5,0.,0.)); vec4 mv=modelViewMatrix*vec4(position,1.); vP=mv.xyz; gl_Position=projectionMatrix*mv; }`,
   fragmentShader:`uniform float uK,uS,uR,uTime,uFY; uniform vec3 uT; varying vec3 vP,vN,vT; varying vec2 vUv; varying float vY; float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
     float env(vec3 r){ return smoothstep(.55,.62,r.y)*smoothstep(.9,.8,r.y)*1.2+smoothstep(.06,.0,abs(r.y-.18))*.7+smoothstep(.04,.0,abs(r.x+.35))*smoothstep(-.2,.3,r.y)*.6+smoothstep(.03,.0,abs(r.y+.4))*.35; }
-    void main(){ vec3 n0=normalize(vN), v=normalize(-vP); if(dot(n0,v)<0.) n0=-n0; float f=1.-dot(n0,v), rim=pow(f,3.2);
-      float fl=uR>0.?uR*4.:48., ph=vUv.x*6.2832*fl; vec3 t=normalize(vT);
+    void main(){ vec3 n0=(vN/max(length(vN),1e-5)), v=normalize(-vP); if(dot(n0,v)<0.) n0=-n0; float f=1.-dot(n0,v), rim=pow(f,3.2);
+      float fl=uR>0.?uR*4.:48., ph=vUv.x*6.2832*fl; vec3 t=(vT/max(length(vT),1e-5));
       vec3 c=uT*(.012+rim*.7);                                              // clear body, bright edge
       vec3 gl=vec3(0.); for(int i=0;i<3;i++){ float o=float(i-1)*.22; vec3 n=normalize(n0+t*sin(ph+o)*.55+vec3(0.,.12,0.)*cos(ph*.5+o)); vec3 r=reflect(-v,n); gl[i]=env(r)+pow(max(dot(n,normalize(vec3(-.4,.6,.7)+v)),0.),70.)*1.6; }
       c+=gl*(.09+.42*f)*mix(vec3(1.),uT+.2,.7);                                // fluted, slightly prismatic reflections
@@ -735,14 +735,14 @@ function styleCarousel(){
     const ge=new THREE.BufferGeometry(); ge.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); ge.setAttribute('uv',new THREE.Float32BufferAttribute(U,2)); ge.setIndex(I); ge.computeVertexNormals();
     const m=new THREE.Mesh(ge,new THREE.ShaderMaterial({side:THREE.DoubleSide,transparent:true,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending,uniforms:{uK:G.uK,uTime:G.uTime,uT:{value:K(tint)},uS:{value:str}},
       vertexShader:`varying vec2 vUv; varying vec3 vN,vP; void main(){ vUv=uv; vN=normalMatrix*normal; vec4 mv=modelViewMatrix*vec4(position,1.); vP=mv.xyz; gl_Position=projectionMatrix*mv; }`,
-      fragmentShader:`uniform float uK,uS,uTime; uniform vec3 uT; varying vec2 vUv; varying vec3 vN,vP; void main(){ vec3 n=normalize(vN), v=normalize(-vP); float f=1.-abs(dot(n,v));
+      fragmentShader:`uniform float uK,uS,uTime; uniform vec3 uT; varying vec2 vUv; varying vec3 vN,vP; void main(){ vec3 n=(vN/max(length(vN),1e-5)), v=normalize(-vP); float f=1.-abs(dot(n,v));
         float edge=smoothstep(.82,1.,vUv.y), body=.07+.1*vUv.y, cut=smoothstep(.02,.0,abs(fract(vUv.x)-.5)-.47)*.25, sp=pow(max(0.,sin(vUv.x*40.+uTime*1.2)),30.)*edge;
         vec3 c=uT*(body+edge*.9+cut+f*.35)+vec3(1.)*(edge*.35+sp*.8); gl_FragColor=vec4(c*uS*(1.-smoothstep(0.,.6,uK)),1.); }`})); m.renderOrder=3; st.add(m); return m; };
   valance(RC+.13,RT+.04,.72,true,16,28,'#bcd8ff',1.25); valance(RC+.2,can-.08,.55,false,16,28,'#a8ccff',1.1);
   // the drum between the two valances: frosted ice of the same make, so crest, drum and fringe read as one piece instead of a dark gap
   { const m=new THREE.Mesh(new THREE.CylinderGeometry(RC+.16,RC+.16,RT-can+.1,128,1,true),new THREE.ShaderMaterial({transparent:true,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending,uniforms:{uK:G.uK,uTime:G.uTime,uT:{value:K('#b4d2ff')},uS:{value:1.2}},
       vertexShader:`varying vec2 vUv; varying vec3 vN,vP; void main(){ vUv=uv; vN=normalMatrix*normal; vec4 mv=modelViewMatrix*vec4(position,1.); vP=mv.xyz; gl_Position=projectionMatrix*mv; }`,
-      fragmentShader:`uniform float uK,uS,uTime; uniform vec3 uT; varying vec2 vUv; varying vec3 vN,vP; void main(){ vec3 n=normalize(vN), v=normalize(-vP); float f=1.-abs(dot(n,v));
+      fragmentShader:`uniform float uK,uS,uTime; uniform vec3 uT; varying vec2 vUv; varying vec3 vN,vP; void main(){ vec3 n=(vN/max(length(vN),1e-5)), v=normalize(-vP); float f=1.-abs(dot(n,v));
         float fl=pow(abs(sin(vUv.x*6.2832*48.)),8.), ends=smoothstep(.3,0.,vUv.y)+smoothstep(.7,1.,vUv.y), sp=pow(max(0.,sin(vUv.x*40.+uTime*1.2)),30.);
         vec3 c=uT*(.3+fl*.1+ends*.18+f*.45)+vec3(1.)*(sp*.2+ends*.07+.03); gl_FragColor=vec4(c*uS*(1.-smoothstep(0.,.6,uK)),1.); }`}));
     m.position.y=(can+RT)/2; m.renderOrder=3; st.add(m); }
@@ -787,27 +787,27 @@ function stylePastel(){
   cg.add(backdrop({top:'#c9b6f2',bot:'#ffdcc6',glow:.8,gc:'#fff3d6',gy:.56}));
   const yel=K('#fff7c4'), org=K('#8fe0bd'), pnk=K('#3fb5a4'), base=-3.6, H=9.8, R=5.5, TI=5;
   const hill=new THREE.Mesh(new THREE.SphereGeometry(1,64,32),new THREE.ShaderMaterial({depthTest:false,depthWrite:false,vertexShader:`varying vec3 vN; varying float vY; void main(){ vN=normalize(normalMatrix*normal); vY=position.y; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-    fragmentShader:`varying vec3 vN; varying float vY; void main(){ float d=.5+.5*dot(normalize(vN),normalize(vec3(-.2,.9,.4))); gl_FragColor=vec4(mix(vec3(.72,.62,.9),vec3(1.,.99,.985),d*d),1.); }`}));
+    fragmentShader:`varying vec3 vN; varying float vY; void main(){ float d=.5+.5*dot((vN/max(length(vN),1e-5)),normalize(vec3(-.2,.9,.4))); gl_FragColor=vec4(mix(vec3(.72,.62,.9),vec3(1.,.99,.985),d*d),1.); }`}));
   hill.scale.set(30,3.2,12); hill.position.y=base-4.3; hill.renderOrder=-10; g.add(hill);
   const float=ball(1.6,8.2);
   const halo=new Buf(float); for(let i=0;i<220;i++){ const a=rnd(0,TAU), r=Math.sqrt(Math.random())*6.2; halo.add(Math.cos(a)*r*.9,1.2+Math.sin(a)*r,-1,K('#fffbe0'),rnd(2,4),5,0); }
   const hp=halo.points({normal:true,alpha:.035,sa:0}); hp.renderOrder=1; g.add(hp);
   const B=new Buf(float), c=new THREE.Color();
   for(let i=0;i<N(52000);i++){ const k=Math.min(TI-1,Math.floor((1-Math.pow(Math.random(),.7))*TI)), th=H/TI, v=Math.random(), f=Math.pow(Math.random(),.42);
-    const Rb=R*(1-k/(TI+.55)), Rt=Rb*.42, a=rnd(0,TAU), r=(Rb+(Rt-Rb)*v)*f, y=base+k*th+v*th*1.18-(1-v)*.3*Math.abs(Math.sin(a*3+k));
+    const Rb=R*(1-k/(TI+.55)), Rt=Rb*(k===TI-1?.1:.42), a=rnd(0,TAU), r=(Rb+(Rt-Rb)*v)*f, y=base+k*th+v*th*1.18-(1-v)*.3*Math.abs(Math.sin(a*3+k));
     const hy=(y-base)/H, e=Math.pow(f,2.2);
     c.copy(yel).lerp(org,clamp(e*.95+(.5-hy)*.8+(1-v)*.25,0,1)).lerp(pnk,clamp(e*e*.9+(.3-hy)*.9+(1-v)*.35-.3,0,1));
     B.add(Math.cos(a)*r,y,Math.sin(a)*r,c,rnd(.2,.42),5,0); }
   for(let i=0;i<700;i++){ B.add(gauss()*.38,base-rnd(0,1.5),gauss()*.38,c.set('#b98562'),rnd(.25,.4),5,0); }
   const tp=B.points({normal:true,alpha:.34,sa:.12}); tp.renderOrder=2; tree.add(tp);
   const G0=new Buf(float); for(let j=0;j<3;j++) for(let i=0;i<170;i++){ const u=i/170, y=base+1.0+j*2.8+u*1.3, rr=R*(1-(y-base)/H)*.92, a=2.75-u*2.35; G0.add(Math.cos(a)*rr+gauss()*.03,y+gauss()*.03,Math.sin(a)*rr,K('#fffbe0'),rnd(.16,.26),5,0); }
-  const gl0=G0.points({normal:true,alpha:.5}); gl0.renderOrder=3; g.add(gl0);
-  const Or=new Buf(float); { const ST=new Buf(float), al=Math.PI/5, Ro=1.25, Ri=.56, cy=base+H+.75, c2=new THREE.Color(); let n=0; while(n<1500){ const x=rnd(-Ro,Ro), y=rnd(-Ro,Ro), r=Math.hypot(x,y); let th=((Math.atan2(x,y)+al)%(2*al)+2*al)%(2*al); th=Math.abs(th-al); const re=Ro*Ri*Math.sin(al)/(Ro*Math.sin(th)+Ri*Math.sin(al-th)); if(r>re) continue; n++;
-      c2.set('#fff4b8').lerp(K('#ffd35a'),clamp(r/re*1.1-.15,0,1)); ST.add(x,cy+y,.2,c2,rnd(.14,.24),5,0); }
-    const sp=ST.points({normal:true,alpha:.5,sa:.3}); sp.renderOrder=4; g.add(sp); }
+  const deco=new THREE.Group(); g.add(deco); const gl0=G0.points({normal:true,alpha:.5}); gl0.renderOrder=3; deco.add(gl0);
+  const starG=new THREE.Group(); const Or=new Buf(float); { const ST=new Buf(float), al=Math.PI/5, Ro=1.25, Ri=.56, cy=base+H+.75, c2=new THREE.Color(); let n=0; while(n<1500){ const x=rnd(-Ro,Ro), y=rnd(-Ro,Ro), r=Math.hypot(x,y); let th=((Math.atan2(x,y)+al)%(2*al)+2*al)%(2*al); th=Math.abs(th-al); const re=Ro*Ri*Math.sin(al)/(Ro*Math.sin(th)+Ri*Math.sin(al-th)); if(r>re) continue; n++;
+      c2.set('#fff4b8').lerp(K('#ffd35a'),clamp(r/re*1.1-.15,0,1)); ST.add(x,cy+y,0,c2,rnd(.14,.24),5,0); }
+    const sp=ST.points({normal:true,alpha:.5,sa:.3}); sp.renderOrder=4; sp.position.y=-cy; starG.position.set(0,cy,0); starG.add(sp); g.add(starG); }
   const bc=[K('#ffb3c7'),K('#ffe39a'),K('#ffffff'),K('#d9c2ff')];
   for(let i=0;i<34;i++){ const y=base+rnd(.5,H*.82), a=rnd(.25,2.9), rr=R*(1-(y-base)/(H*1.02))*.86; Or.add(Math.cos(a)*rr,y,Math.sin(a)*rr,bc[i%4],rnd(.46,.54),6,0); }
-  const op=Or.points({normal:true,alpha:.92}); op.renderOrder=4; g.add(op);
+  const op=Or.points({normal:true,alpha:.92}); op.renderOrder=4; deco.add(op);
   const S=new Buf(), sc=[K('#ffffff'),K('#ffffff'),K('#ffffff'),K('#e23b4a'),K('#2f9c6a'),K('#73c7ea'),K('#ffd43b'),K('#ff6f6f')];
   for(let i=0;i<130;i++){ const a=rnd(0,TAU), r=rnd(.5,9.5), y=rnd(-3.5,10); const cc=pick(sc); S.add(Math.cos(a)*r*1.5,y,Math.sin(a)*r*.5+1.2,cc,rnd(.4,1.1)*(cc.g>.99?1.5:1),2,.8); }
   for(let i=0;i<80;i++){ S.add(rnd(-14,14),rnd(-2,10),rnd(-2,3),pick(bc),rnd(.16,.26),6,.3); }
@@ -818,7 +818,7 @@ function stylePastel(){
     finger:{idx:'meteor',palm:'dust',dust:2,li:'流星雨',lp:'拨动碎片和星星'},
     magic(dir){ G.uMO.value.set(0,1.5,0); G.uMag.value.set(2,0,dir,G.uTime.value); },
     photo(j,n,t){ return ballPhoto(j,n,t,1.6,8.2); },
-    update(t,dt,k){ tree.scale.set(1+.01*Math.sin(t*3.1),1+.012*Math.sin(t*2.3),1); tree.rotation.y=t*.15; spk.rotation.y=Math.sin(t*.2)*.1; }};
+    update(t,dt,k){ tree.scale.set(1+.01*Math.sin(t*3.1),1+.012*Math.sin(t*2.3),1); tree.rotation.y=t*.15; spk.rotation.y=Math.sin(t*.2)*.1; g.updateMatrixWorld(); const q=new THREE.Quaternion(); g.getWorldQuaternion(q); starG.quaternion.copy(q.invert().multiply(camera.quaternion)); const cp=g.worldToLocal(camera.getWorldPosition(new THREE.Vector3())); deco.rotation.y=Math.atan2(cp.x,cp.z); }};
 }
 
 // ================================================================ style 4 · dream globe
@@ -832,7 +832,7 @@ function styleCrystal(){
   const inn=new THREE.Group(); g.add(inn);
   const mound=new THREE.Mesh(new THREE.SphereGeometry(1,64,32),new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
     vertexShader:`varying vec3 vN; void main(){ vN=normalize(normalMatrix*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-    fragmentShader:`varying vec3 vN; void main(){ vec3 n=normalize(vN); float d=.5+.5*dot(n,normalize(vec3(-.3,.85,.45))); vec3 c=mix(vec3(.2,.34,.85),vec3(.95,1.02,1.2),d*d); c+=vec3(1.,.75,.3)*.12*(1.-d); gl_FragColor=vec4(c,1.); }`}));
+    fragmentShader:`varying vec3 vN; void main(){ vec3 n=(vN/max(length(vN),1e-5)); float d=.5+.5*dot(n,normalize(vec3(-.3,.85,.45))); vec3 c=mix(vec3(.2,.34,.85),vec3(.95,1.02,1.2),d*d); c+=vec3(1.,.75,.3)*.12*(1.-d); gl_FragColor=vec4(c,1.); }`}));
   mound.scale.set(MRX,MRY,MRX); mound.position.y=yg; mound.renderOrder=-3; inn.add(mound);
   const B=new Buf(shell), tx=-2.3, tz=-.6, tb=top(tx,tz), TH=7.6;
   boughTree(B,{base:tb,H:TH,R:3.2,tiers:11,n:N(56000),inner:K('#0e6340'),tip:K('#f4fff7'),lights:[K('#ffd98a'),K('#fff0c8')],lightN:N(300),baubles:[K('#ff6f8f'),K('#ffd43b'),K('#8fb8ff'),K('#ffb3d9')],baubleN:26,size:.72,bright:.85,frost:.1,ox:tx,oz:tz});
@@ -855,7 +855,7 @@ function styleCrystal(){
       else { if(r>.5) discard; a=1.-smoothstep(.1,.5,r); } gl_FragColor=vec4(vec3(1.),a*vA*.95); }`})); fall.frustumCulled=false; g.add(fall);
   const glass=(side,k)=>new THREE.Mesh(new THREE.SphereGeometry(GR,96,64),new THREE.ShaderMaterial({side,transparent:true,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending,uniforms:{uK:G.uK},
     vertexShader:`varying vec3 vN,vV; void main(){ vN=normalize(normalMatrix*normal); vec4 mv=modelViewMatrix*vec4(position,1.); vV=-mv.xyz; gl_Position=projectionMatrix*mv; }`,
-    fragmentShader:`uniform float uK; varying vec3 vN,vV; void main(){ vec3 n=normalize(vN), v=normalize(vV); float f=1.-abs(dot(n,v)); vec3 c=vec3(0.);
+    fragmentShader:`uniform float uK; varying vec3 vN,vV; void main(){ vec3 n=(vN/max(length(vN),1e-5)), v=(vV/max(length(vV),1e-5)); float f=1.-abs(dot(n,v)); vec3 c=vec3(0.);
       vec3 ir=.5+.5*cos(6.2832*(f*1.1+n.y*.25+vec3(0.,.33,.67)));
       c+=mix(vec3(.6,.78,1.),ir,.3)*pow(f,2.4)*.6; c+=vec3(.92,.96,1.)*smoothstep(.88,.99,f)*.6; c+=vec3(.2,.35,.85)*.03; c+=vec3(1.,.7,.25)*(pow(max(n.y,0.),7.)*.55+pow(max(-n.y,0.),3.)*.5)*(.35+f);
       ${k>0.9?`float ang=atan(n.y,n.x), rr=length(n.xy);
@@ -867,7 +867,7 @@ function styleCrystal(){
   // base: one plain pearly drum
   const ped=new THREE.Mesh(new THREE.CylinderGeometry(5.5,5.75,2.5,72),new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,uniforms:{uK:G.uK},
     vertexShader:`varying vec3 vN; varying float vY; void main(){ vN=normalize(normalMatrix*normal); vY=position.y; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-    fragmentShader:`uniform float uK; varying vec3 vN; varying float vY; void main(){ vec3 n=normalize(vN); float s=n.x*.5+.5;
+    fragmentShader:`uniform float uK; varying vec3 vN; varying float vY; void main(){ vec3 n=(vN/max(length(vN),1e-5)); float s=n.x*.5+.5;
       vec3 c=mix(vec3(.42,.58,1.),vec3(.74,.6,1.),smoothstep(.05,.45,s)); c=mix(c,vec3(1.,.7,.86),smoothstep(.4,.72,s)); c=mix(c,vec3(1.,.9,.62),smoothstep(.7,1.,s));
       c*=.62+.3*n.z+.12*smoothstep(-1.25,1.25,vY); c+=vec3(.3)*max(n.y,0.); gl_FragColor=vec4(c,1.-smoothstep(0.,.6,uK)); }`}));
   ped.position.y=py+1.3-1.25; ped.renderOrder=-5; g.add(ped);
@@ -1062,8 +1062,8 @@ const HT = makeTracker({min:0.15, rev:0.04, cross:0.22, maxMs:750, idle:250, on:
   // waving the index finger left-right: one back-and-forth = snow (each wave makes it heavier, up to 3)
   if(now-SW.last>1800) SW.count=0;
   SW.count++; SW.last=now;
-  if(SW.count>=2) meteors(dir);
-  showSwipe(); if(SW.count>=2) SW.count=0;
+  meteors(dir);   /* one sweep of the index finger is enough; meteors() itself waits 1.2 s before another shower */
+  if(SW.count>=2) SW.count=0;   /* no on-screen notice for a meteor sweep */
 }});
 const VT = makeTracker({min:0.10, rev:0.035, cross:0.2, maxMs:1100, idle:250, on:(dir,now)=>{
   
@@ -1107,7 +1107,10 @@ function drawHands(hands){
 
 function handSide(label, h){ if(label==='Left') return 'L'; if(label==='Right') return 'R'; return (1-h[0].x) < 0.5 ? 'L' : 'R'; }
 let gPaused=false, gMouseAt=0, gHandGone=false, pcHandSeen=false, gMove=0, gMoveT=0;
-function pauseGestures(){ gMouseAt=performance.now(); if(!landmarker || gPaused) return; gPaused=true; gHandGone=false; $('cam').classList.add('paused'); prevPalm=null; HT.reset(); VT.reset(); MT.reset(); tipS=null; pinchDown=false; toast('🖱 已切到鼠标，手势暂停'); }
+// mouse and hands share the stage: while the mouse is moving it wins; a second after it stops, any hand in view takes over again (no need to take the hand out and back in)
+let gToastAt=0; const MOUSE_HOLD=1000;
+function pauseGestures(){ gMouseAt=performance.now(); if(!landmarker || gPaused) return; gPaused=true; gHandGone=false; $('cam').classList.add('paused'); prevPalm=null; HT.reset(); VT.reset(); MT.reset(); tipS=null; pinchDown=false; if(gMouseAt-gToastAt>6000){ gToastAt=gMouseAt; toast('🖱 鼠标优先 · 停下鼠标，手势自动接管'); } }
+addEventListener('wheel',()=>pauseGestures(),{passive:true}); addEventListener('pointerdown',e=>{ if(e.pointerType==='mouse') pauseGestures(); },{passive:true});
 addEventListener('pointermove', e=>{ const t=performance.now(); if(t-gMoveT>500) gMove=0; gMoveT=t; gMove+=Math.hypot(e.movementX||0,e.movementY||0); if(e.pointerType!=='mouse' || gMove>50){ gMove=0; pauseGestures(); } }, {passive:true});
 addEventListener('pointerdown', pauseGestures, {passive:true}); addEventListener('wheel', pauseGestures, {passive:true});
 // ---------- time freeze: an open right palm stops the world, only the snow follows the hand; a swipe down lets time run again
@@ -1117,6 +1120,7 @@ let snowBoost=1;
 function setFreeze(v,quiet){ if(v===freeze) return; freeze=v; if(v) toast('⏸ 时间暂停 · 手掌往下一挥 下大雪'); else { if(!quiet) toast('▶ 继续'); freezeLock=true; palmHist=[]; } }
 // the swipe down that ends the pause brings a heavy fall of snow
 function snowBurst(){ setFreeze(false,true); while(snowLevel<3) addSnow(true); snowBoost=5; G.uWind.value.y-=0; toast('❄ 大雪落下'); }
+const lHist=[], rHist=[]; let scatterAt=0;
 let stL={label:'',n:0}, stR={label:'',n:0}, lastHandAt=0, lastOne=null, prevLP=null;
 // ---------- the card, the drawer, writing, the photo booth, magic
 // ================================================================ the paper card (own engine)
@@ -1551,9 +1555,8 @@ function windTick(dt){ STIR.v*=Math.exp(-.8*dt); STIR.a+=STIR.v*dt; G.uFD.value.
 function handleHands(hands, now, cats, sides){
   const fdt=Math.min(0.1,(now-(lastHandAt||now))/1000); lastHandAt=now; drawHands(hands);
   if(gPaused){
-    if(!hands.length){ gHandGone=true; $('glab').textContent='🖱 鼠标操作中 · 手势已暂停'; return; }
-    if(gHandGone && now-gMouseAt>1500){ gPaused=false; $('cam').classList.remove('paused'); toast('✋ 手势已恢复'); pcHintSet(); }
-    else { $('glab').textContent='🖱 鼠标操作中 · 手移出画面再抬起来可恢复手势'; return; } }
+    if(performance.now()-gMouseAt>MOUSE_HOLD){ gPaused=false; $('cam').classList.remove('paused'); pcHintSet(); }
+    else { $('glab').textContent='🖱 鼠标操作中 · 停下鼠标，手势自动接管'; return; } }
   if(!hands.length){ prevRP=null; if(!noHandAt) noHandAt=now; if(now-lastOpenAt>400) freezeLock=false; if(freeze && now-noHandAt>5000) setFreeze(false); prevPalm=null; HT.flush(now); VT.flush(now); MT.flush(now); tipS=null; if(drawing&&curS) penAt(0,0,false); $('glab').textContent='没检测到手'; return; }
   lastInteract=now; noHandAt=0;
   const L=hands[0], c=classify(L, cats && cats[0]);
@@ -1562,9 +1565,10 @@ function handleHands(hands, now, cats, sides){
   const sd=hands.map((h,i)=>handSide(sides && sides[i], h));
   // one hand only: the model's left/right label can flip, so check it against where the hand is and which hand this was a moment ago
   if(hands.length===1){ const sx=1-hands[0][0].x, w=hands[0][0];
-    if(lastOne && now-lastOne.t<400 && Math.hypot(w.x-lastOne.x,w.y-lastOne.y)<.12) sd[0]=lastOne.s;   // same hand as before keeps its side
-    if(sd[0]==='L' && sx>.58) sd[0]='R'; else if(sd[0]==='R' && sx<.42) sd[0]='L';
-    lastOne={x:w.x,y:w.y,t:now,s:sd[0]}; } else lastOne=null;
+    const same=lastOne && now-lastOne.t<450 && Math.hypot(w.x-lastOne.x,w.y-lastOne.y)<.3;
+    if(same) sd[0]=lastOne.s;   // the hand we were already following keeps its side, wherever it is swept to
+    else { if(sd[0]==='L' && sx>.62) sd[0]='R'; else if(sd[0]==='R' && sx<.38) sd[0]='L'; }   // only a newly seen hand is checked against where it is
+    lastOne={x:w.x,y:w.y,t:now,s:sd[0],since:same?lastOne.since:now}; } else lastOne=null;
   if(hands.length===2 && sd[0]===sd[1]){ const left0=(1-hands[0][0].x) < (1-hands[1][0].x); sd[0]=left0?'L':'R'; sd[1]=left0?'R':'L'; }
   hands.forEach((h,i)=>{ const cc = i===0 ? c : classify(h, cats && cats[i]); if(sd[i]==='L'){ Lh=h; Lc=cc; } else { Rh=h; Rc=cc; } });
   stL = Lh ? (Lc.g===stL.label ? {label:Lc.g, n:stL.n+1} : {label:Lc.g, n:1}) : {label:'',n:0};
@@ -1581,7 +1585,9 @@ function handleHands(hands, now, cats, sides){
     // judged on the fingertips alone: thumb and index tips touching, hand fairly still — an OK-sign pinch (other fingers out) counts too
     // 🤏 vs ✊: in a pinch the index tip reaches out to meet the thumb; in a fist it is tucked against the palm
     const idxAway=dist3(Rh[8],Rh[9])/pl;
-    const pinchLike = pd<0.42 && idxAway>.5 && tipV<.6;   // looser so a quick, casual pinch is caught
+    rHist.push({t:now,x:Rh[9].x,y:Rh[9].y}); while(rHist.length&&now-rHist[0].t>320) rHist.shift();
+    const rSettled = rHist.length>=4 && rHist.every(q=>Math.hypot(q.x-Rh[9].x,q.y-Rh[9].y)<.07);
+    const pinchLike = pd<0.42 && idxAway>.5 && tipV<.6 && rSettled && now-scatterAt>700;   // looser so a quick, casual pinch is caught
     const trueFist = idxAway<.48 && pd>.28 && !pinchLike;
     pinchRun = pinchLike ? pinchRun+1 : 0; pinchOff = pinchLike ? 0 : pinchOff+1;
     const scattered=SP.target&&SP.k>.5;
@@ -1604,16 +1610,19 @@ function handleHands(hands, now, cats, sides){
       else prevRP=null;
       rLab = (swiping(now)&&cur.finger&&cur.finger.idx==='meteor') ? '☝️ 快挥 · 流星雨' : Rc.g==='point' ? '☝️ '+((cur.finger&&cur.finger.li)||'') : Rc.g==='open' ? '🖐 转动场景' : ({point:'☝️ 魔杖',fist:'✊',peace:'✌️'}[Rc.g] || '👋');
     }
-  } else { HT.flush(now); VT.flush(now); MT.flush(now); tipS=null; pinchDown=false; prevTip=null; pinchRun=0; }
+  } else { HT.flush(now); VT.flush(now); MT.flush(now); tipS=null; pinchDown=false; prevTip=null; pinchRun=0; rHist.length=0; }
   if(Lh){
     const palm={x:1-Lh[9].x, y:Lh[9].y}; const lpV=prevLP?Math.hypot(palm.x-prevLP.x,palm.y-prevLP.y)/Math.max(.016,fdt):0; prevLP=palm;
+    lHist.push({t:now,x:palm.x,y:palm.y}); while(lHist.length&&now-lHist[0].t>550) lHist.shift();
+    const lStill = lHist.length>=6 && now-lHist[0].t>420 && lHist.every(q=>Math.hypot(q.x-palm.x,q.y-palm.y)<.06);
+    const lSure = hands.length===2 || !lastOne || now-lastOne.since>450;
     if(prevPalm && Lc.g==='open' && SP.target){ const off=palm.x-0.5, dz=0.12; if(Math.abs(off)>dz) rotT += (off-Math.sign(off)*dz)*4.0*fdt; }
     prevPalm=palm;
     if(entering || waitTree){ lLab='✨ 入场中'; }
     else if(stL.n>=2 && Lc.g==='fist'){ if(SP.target||zoomOn()) setSpread(0); }
-    else if(stL.n>=6 && Lc.g==='open' && lpV<.35){ if(!SP.target) setSpread(1); }   // a still open left hand: a waving palm is not a request to scatter
+    else if(stL.n>=8 && Lc.g==='open' && lpV<.35 && lStill && lSure){ if(!SP.target){ setSpread(1); scatterAt=now; } }   // a still open left hand: a waving palm is not a request to scatter
     if(!lLab) lLab = {open:'🖐 散开 · 照片', fist:'✊ 聚拢'}[Lc.g] || '👋';
-  } else { prevPalm=null; prevLP=null; }
+  } else { prevPalm=null; prevLP=null; lHist.length=0; }
   $('glab').textContent = (Lh ? '左手 '+lLab : '') + (Lh && Rh ? '　' : '') + (Rh ? '右手 '+rLab : '');
 }
 // camera + gesture model. Every network step has a time limit, so a phone on a slow or blocked network falls back to touch instead of hanging
@@ -1863,5 +1872,5 @@ addEventListener('pointermove',e=>{ mx=(e.clientX/innerWidth-.5); });
   if(CardView.active){ CardView.live(); updatePhotos(t,0); renderAll(CardView.rt); cur.g.visible=false; renderAll(CardView.rtBg); cur.g.visible=true; CardView.frame(); }   // cover = the whole scene; behind the card = just its sky   // the card's cover is a window onto the live scene
   else { updatePhotos(t,(waitTree||entering)?0:SP.k); renderAll(); }
   window.__ready=true; })();
-window.__app={get rotT(){return rotT;},get cur(){return cur;},get entT(){return entering?entT:-1;},get freeze(){return freeze;},get snowBoost(){return snowBoost;},get simT(){return simT;},get magicAt(){return magicAt;},get meteorAt(){return meteorAt;},get wind(){return G.uWind.value.toArray();},handleHands,SP,C,get snowLevel(){return snowLevel;},get zoomIdx(){return zoomIdx;},get waitTree(){return waitTree;},get entering(){return entering;},get pcOpen(){return pcOpen;},get pcReady(){return pcReady;},closeCard:()=>closeCard(),openCard,setSpread,onPinch,doMagic,openDraw,closeDraw,openBooth,useImage,penAt,get strokes(){return strokes;},CardView,setStyle};
+window.__app={set lm(v){ landmarker=v; },get rotT(){return rotT;},get cur(){return cur;},get entT(){return entering?entT:-1;},get freeze(){return freeze;},get snowBoost(){return snowBoost;},get simT(){return simT;},get magicAt(){return magicAt;},get meteorAt(){return meteorAt;},get wind(){return G.uWind.value.toArray();},handleHands,SP,C,get snowLevel(){return snowLevel;},get zoomIdx(){return zoomIdx;},get waitTree(){return waitTree;},get entering(){return entering;},get pcOpen(){return pcOpen;},get pcReady(){return pcReady;},closeCard:()=>closeCard(),openCard,setSpread,onPinch,doMagic,openDraw,closeDraw,openBooth,useImage,penAt,get strokes(){return strokes;},CardView,setStyle};
 </script></body></html>
